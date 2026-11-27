@@ -1,0 +1,14 @@
+# Baseline YOLO training configuration
+model: "yolo11s.pt" # Options: yolo11n.pt, yolo11s.pt, yolov8s.pt, rtdetr-l.pt
+data_yaml: "data/processed/pp4av_yolo/data.yaml"
+
+epochs: 100
+imgsz: 1280 # Higher resolution helps with small faces and distant license plates
+batch: 16
+patience: 20
+device: 0
+workers: 8
+project: "runs/detect"
+name: "baseline_yolo11s_1280"
+seed: 42
+

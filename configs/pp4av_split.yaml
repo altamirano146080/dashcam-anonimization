@@ -1,0 +1,25 @@
+# Leak-free city/domain-based split for PP4AV (https://huggingface.co/datasets/khaclinh/pp4av)
+# Prevents frame-level data leakage across sequential urban captures.
+
+dataset_id: "khaclinh/pp4av"
+raw_dir: "data/raw/pp4av"
+output_dir: "data/processed/pp4av_yolo"
+
+classes:
+  0: face
+  1: license_plate
+
+splits:
+  train:
+    - paris
+    - netherlands_day
+    - netherlands_night
+  val:
+    - switzerland
+    - zurich
+  test:
+    - stuttgart
+    - strasbourg
+  ood_fisheye:
+    - fisheye
+

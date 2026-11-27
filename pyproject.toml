@@ -1,0 +1,32 @@
+[project]
+name = "dashcam-anonimization"
+version = "0.1.0"
+description = "Face and license plate detection and anonymization pipeline for urban & dashcam imagery (UPNA Master ML)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "ultralytics>=8.3.0",
+    "datasets>=3.0.0",
+    "huggingface-hub>=0.25.0",
+    "opencv-python>=4.10.0",
+    "albumentations>=1.4.0",
+    "pyyaml>=6.0.2",
+    "tqdm>=4.66.0",
+    "matplotlib>=3.9.0",
+    "pandas>=2.2.0",
+    "numpy>=1.26.0",
+    "onnxruntime-gpu>=1.19.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "ipykernel>=6.29.0",
+    "jupyter>=1.1.0",
+    "pytest>=8.3.0",
+    "ruff>=0.6.0",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+

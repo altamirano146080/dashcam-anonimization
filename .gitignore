@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+*.egg-info/
+dist/
+build/
+
+# Data & Large Artifacts
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+data/videos/*
+!data/videos/.gitkeep
+
+# Weights & Experiment Runs
+weights/*
+!weights/.gitkeep
+runs/*
+!runs/.gitkeep
+*.pt
+*.onnx
+*.engine
+
+# Jupyter & OS
+.ipynb_checkpoints/
+.DS_Store
+.env
+

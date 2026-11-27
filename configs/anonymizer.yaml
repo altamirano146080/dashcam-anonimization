@@ -1,0 +1,13 @@
+# Anonymization module configuration
+method: "gaussian" # Options: gaussian, pixelate, mosaic, adaptive_gaussian
+conf_threshold: 0.25 # Lower threshold prioritizes high recall (privacy) over precision
+iou_threshold: 0.45
+bbox_padding_ratio: 0.10 # Expand detected box by 10% to avoid edge leakage
+
+gaussian:
+  kernel_size: 51 # Must be odd
+  sigma: 30
+
+pixelate:
+  blocks: 12 # Number of mosaic blocks across the shorter bbox side
+
