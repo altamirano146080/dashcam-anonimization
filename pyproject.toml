@@ -30,3 +30,8 @@ dev = [
 line-length = 100
 target-version = "py311"
 
+[dependency-groups]
+dev = [
+    "ipykernel>=7.4.0",
+]
+
