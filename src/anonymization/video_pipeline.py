@@ -13,6 +13,20 @@ from src.anonymization.anonymizer import anonymize_frame
 from src.anonymization.face_whitelist import FaceWhitelist
 
 
+def _reencode_h264(video_path: str, ffmpeg_bin: Optional[str]) -> None:
+    """Re-encode an mp4v file to H.264 if ffmpeg is available."""
+    if not ffmpeg_bin:
+        return
+    h264_tmp = str(Path(video_path).with_suffix(".h264.mp4"))
+    res = subprocess.run(
+        [ffmpeg_bin, "-y", "-i", video_path, "-vcodec", "libx264", "-pix_fmt", "yuv420p", h264_tmp],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    if res.returncode == 0 and Path(h264_tmp).exists():
+        Path(h264_tmp).replace(video_path)
+
+
 def process_video(
     weights: str,
     input_video: str,
@@ -21,6 +35,7 @@ def process_video(
     conf: float = 0.25,
     imgsz: int = 1280,
     whitelist_image: Optional[str] = None,
+    debug_output: Optional[str] = None,
 ) -> str:
     """Process a video stream frame-by-frame and report latency and FPS."""
     model = YOLO(weights)
@@ -33,9 +48,16 @@ def process_video(
     width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
 
-    Path(output_video).parent.mkdir(parents=True, exist_ok=True)
+    out_path = Path(output_video)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    debug_path = Path(debug_output) if debug_output else out_path.with_name(f"{out_path.stem}_boxes{out_path.suffix}")
+    debug_path.parent.mkdir(parents=True, exist_ok=True)
+
     writer = cv2.VideoWriter(
-        output_video, cv2.VideoWriter_fourcc(*"mp4v"), fps_in, (width, height)
+        str(out_path), cv2.VideoWriter_fourcc(*"mp4v"), fps_in, (width, height)
+    )
+    debug_writer = cv2.VideoWriter(
+        str(debug_path), cv2.VideoWriter_fourcc(*"mp4v"), fps_in, (width, height)
     )
 
     frame_times = []
@@ -57,9 +79,11 @@ def process_video(
         anon = anonymize_frame(frame, boxes, method=method)
         frame_times.append(time.perf_counter() - t0)
         writer.write(anon)
+        debug_writer.write(results[0].plot())
 
     cap.release()
     writer.release()
+    debug_writer.release()
 
     ffmpeg_bin = shutil.which("ffmpeg")
     if ffmpeg_bin is None:
@@ -69,15 +93,8 @@ def process_video(
         except ImportError:
             ffmpeg_bin = None
 
-    if ffmpeg_bin:
-        h264_tmp = str(Path(output_video).with_suffix(".h264.mp4"))
-        res = subprocess.run(
-            [ffmpeg_bin, "-y", "-i", output_video, "-vcodec", "libx264", "-pix_fmt", "yuv420p", h264_tmp],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        if res.returncode == 0 and Path(h264_tmp).exists():
-            Path(h264_tmp).replace(output_video)
+    _reencode_h264(str(out_path), ffmpeg_bin)
+    _reencode_h264(str(debug_path), ffmpeg_bin)
 
     if frame_times:
         avg_ms = (sum(frame_times) / len(frame_times)) * 1000.0
@@ -95,6 +112,9 @@ if __name__ == "__main__":
     parser.add_argument("--method", default="gaussian")
     parser.add_argument("--conf", type=float, default=0.25)
     parser.add_argument("--imgsz", type=int, default=1280)
+    parser.add_argument("--debug-output", default=None, help="Optional path for video with bboxes and confidence.")
     args = parser.parse_args()
-    process_video(args.weights, args.input, args.output, args.method, args.conf, args.imgsz)
+    process_video(
+        args.weights, args.input, args.output, args.method, args.conf, args.imgsz, debug_output=args.debug_output
+    )
 
