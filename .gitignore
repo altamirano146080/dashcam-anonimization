@@ -17,14 +17,9 @@ data/processed/*
 data/videos/*
 !data/videos/.gitkeep
 
-# Weights & Experiment Runs
-weights/*
-!weights/.gitkeep
+# Experiment Runs
 runs/*
 !runs/.gitkeep
-*.pt
-*.onnx
-*.engine
 
 # Jupyter & OS
 .ipynb_checkpoints/
