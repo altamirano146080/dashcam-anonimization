@@ -4,36 +4,8 @@ import argparse
 import csv
 from pathlib import Path
 
-import cv2
 import wandb
 import yaml
-from ultralytics import YOLO
-
-from src.anonymization.anonymizer import anonymize_frame
-
-
-def log_val_samples(best_pt: Path, val_dir: Path, num_samples: int, conf: float) -> None:
-    """Run inference on validation frames and log blurred + bbox/conf versions to W&B."""
-    img_paths = sorted(val_dir.glob("*.jpg")) + sorted(val_dir.glob("*.png"))
-    img_paths = img_paths[:num_samples]
-    if not img_paths:
-        return
-
-    model = YOLO(str(best_pt))
-    for img_path in img_paths:
-        frame = cv2.imread(str(img_path))
-        if frame is None:
-            continue
-        res = model.predict(frame, conf=conf, verbose=False)[0]
-        boxes = [tuple(map(int, b)) for b in res.boxes.xyxy.cpu().tolist()] if res.boxes is not None else []
-
-        blurred_bgr = anonymize_frame(frame, boxes, method="gaussian")
-        boxed_bgr = res.plot()  # includes class name + confidence
-
-        wandb.log({
-            f"val_blurred/{img_path.stem}": wandb.Image(cv2.cvtColor(blurred_bgr, cv2.COLOR_BGR2RGB)),
-            f"val_boxes/{img_path.stem}": wandb.Image(cv2.cvtColor(boxed_bgr, cv2.COLOR_BGR2RGB)),
-        })
 
 
 def main() -> None:
@@ -42,14 +14,6 @@ def main() -> None:
     parser.add_argument("--entity", type=str, required=True, help="W&B entity (team or username).")
     parser.add_argument("--project", type=str, required=True, help="W&B project name.")
     parser.add_argument("--name", type=str, default=None, help="W&B run name (defaults to folder name).")
-    parser.add_argument(
-        "--val-images-dir",
-        type=Path,
-        default=Path("data/processed/pp4av_yolo/images/val"),
-        help="Directory of validation images to log blurred + bbox/conf samples.",
-    )
-    parser.add_argument("--num-samples", type=int, default=12, help="Number of validation frames to log.")
-    parser.add_argument("--conf", type=float, default=0.25, help="Confidence threshold for sample inference.")
     args = parser.parse_args()
 
     run_dir: Path = args.run_dir
@@ -78,8 +42,6 @@ def main() -> None:
         artifact = wandb.Artifact(f"{run_name}_model", type="model")
         artifact.add_file(str(best_pt))
         run.log_artifact(artifact)
-        if args.val_images_dir.exists():
-            log_val_samples(best_pt, args.val_images_dir, args.num_samples, args.conf)
 
     run.finish()
 
