@@ -15,12 +15,13 @@ def run_anonymization(
     whitelist_img: str | None,
     conf: float,
     imgsz: int,
-) -> tuple[str | None, str | None, str]:
+) -> tuple[str | None, str | None, str | None, str]:
     """Run the video pipeline from the Gradio UI."""
     if not video_path:
-        return None, None, "Por favor, sube un vídeo primero."
+        return None, None, None, "Por favor, sube un vídeo primero."
 
     out_path = str(Path(tempfile.gettempdir()) / f"anon_{Path(video_path).stem}.mp4")
+    debug_path = str(Path(tempfile.gettempdir()) / f"debug_{Path(video_path).stem}.mp4")
     stats = process_video(
         weights=DEFAULT_WEIGHTS,
         input_video=video_path,
@@ -29,8 +30,9 @@ def run_anonymization(
         conf=conf,
         imgsz=int(imgsz),
         whitelist_image=whitelist_img,
+        debug_output_video=debug_path,
     )
-    return out_path, out_path, stats
+    return out_path, debug_path, out_path, stats
 
 
 with gr.Blocks(title="Dashcam & Urban Anonymization") as demo:
@@ -59,13 +61,14 @@ with gr.Blocks(title="Dashcam & Urban Anonymization") as demo:
 
         with gr.Column():
             video_out = gr.Video(label="Vídeo anonimizado")
+            debug_out = gr.Video(label="Vídeo con Bounding Boxes y Confianza")
             file_out = gr.File(label="Descargar vídeo (.mp4)")
             stats_out = gr.Textbox(label="Rendimiento (FPS / latencia)")
 
     run_btn.click(
         fn=run_anonymization,
         inputs=[video_in, method_in, whitelist_in, conf_in, imgsz_in],
-        outputs=[video_out, file_out, stats_out],
+        outputs=[video_out, debug_out, file_out, stats_out],
     )
 
 
