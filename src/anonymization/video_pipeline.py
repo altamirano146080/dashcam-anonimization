@@ -57,14 +57,9 @@ def process_video(
 
     out_path = Path(output_video)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    debug_path = Path(debug_output) if debug_output else out_path.with_name(f"{out_path.stem}_boxes{out_path.suffix}")
-    debug_path.parent.mkdir(parents=True, exist_ok=True)
 
     writer = cv2.VideoWriter(
         str(out_path), cv2.VideoWriter_fourcc(*"mp4v"), fps_in, (width, height)
-    )
-    debug_writer = cv2.VideoWriter(
-        str(debug_path), cv2.VideoWriter_fourcc(*"mp4v"), fps_in, (width, height)
     )
     debug_writer = None
     if debug_output_video:
