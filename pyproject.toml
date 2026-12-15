@@ -16,6 +16,8 @@ dependencies = [
     "pandas>=2.2.0",
     "numpy>=1.26.0",
     "onnxruntime-gpu>=1.19.0",
+    "gradio>=6.33.1",
+    "imageio-ffmpeg>=0.8.2",
 ]
 
 [project.optional-dependencies]

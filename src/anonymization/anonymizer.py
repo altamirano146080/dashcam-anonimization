@@ -46,12 +46,22 @@ def anonymize_frame(
 
         if method == "gaussian":
             out[y1:y2, x1:x2] = cv2.GaussianBlur(roi, (k, k), sigma)
+        elif method == "oval_blur":
+            blurred = cv2.GaussianBlur(roi, (k, k), sigma)
+            rw, rh = x2 - x1, y2 - y1
+            mask = np.zeros((rh, rw), dtype=np.float32)
+            cv2.ellipse(mask, (rw // 2, rh // 2), (max(1, rw // 2), max(1, rh // 2)), 0, 0, 360, 1.0, -1)
+            mask = cv2.GaussianBlur(mask, (0, 0), sigmaX=max(1.0, min(rw, rh) * 0.08))
+            mask_3d = mask[:, :, None]
+            out[y1:y2, x1:x2] = (blurred * mask_3d + roi * (1.0 - mask_3d)).astype(np.uint8)
         elif method in ("pixelate", "mosaic"):
             rw, rh = x2 - x1, y2 - y1
             small_w = max(1, min(rw, blocks))
             small_h = max(1, min(rh, blocks))
             temp = cv2.resize(roi, (small_w, small_h), interpolation=cv2.INTER_LINEAR)
             out[y1:y2, x1:x2] = cv2.resize(temp, (rw, rh), interpolation=cv2.INTER_NEAREST)
+        elif method == "solid":
+            out[y1:y2, x1:x2] = 0
         else:
             raise ValueError(f"Unsupported anonymization method: {method}")
 

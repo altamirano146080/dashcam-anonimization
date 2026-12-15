@@ -71,15 +71,23 @@ uv run python -m src.models.eval_detector \
   --split ood_fisheye
 ```
 
-### 5. Run Video Anonymization Pipeline
-Anonymize faces and license plates in a video (`gaussian`, `pixelate`, or `mosaic`) and benchmark FPS:
+### 5. Run Video Anonymization Pipeline (CLI or Gradio GUI)
+Anonymize faces and license plates in a video (`gaussian`, `oval_blur`, `pixelate`, `mosaic`, or `solid`) and benchmark FPS:
 ```bash
 uv run python -m src.anonymization.video_pipeline \
   --weights runs/detect/runs/detect/baseline_yolo11s_1280-2/weights/best.pt \
   --input data/videos/tu_video.mp4 \
   --output runs/test_anon_faces_plates.mp4 \
-  --method gaussian
+  --method oval_blur
 ```
+
+Or launch the **Gradio Web GUI** (upload video, select blur method, adjust confidence/resolution, and optionally upload a whitelist reference photo):
+```bash
+uv run python -m src.app
+```
+
+### 6. Exploratory Notebook
+Open `notebooks/01_eda_and_baseline_eval.ipynb` to inspect class counts, bbox size distributions, day vs. night brightness/color comparisons, and qualitative Ground Truth vs. Baseline predictions.
 
 ---
 
@@ -88,7 +96,8 @@ uv run python -m src.anonymization.video_pipeline \
 ### Implemented
 - **Data pipeline:** `download_pp4av.py`, `prepare_splits.py` (leak-free YOLO splits + `data.yaml`), and `eda.py`.
 - **Training & Evaluation:** `train_yolo.py`, `eval_detector.py` (supports custom splits like `ood_fisheye` and computes `privacy_metrics.py`).
-- **Anonymization:** `anonymizer.py` (`gaussian`, `pixelate`, `mosaic` with bbox padding) and `video_pipeline.py` (frame-by-frame inference + FPS benchmarking).
+- **Anonymization & GUI:** `anonymizer.py` (`gaussian`, `oval_blur`, `pixelate`, `mosaic`, `solid` with bbox padding), `face_whitelist.py` (optional person exclusion via `deepface`), `video_pipeline.py` (frame-by-frame inference, FPS benchmarking, H.264 re-encoding via `imageio-ffmpeg`), and `src/app.py` (Gradio GUI).
+- **Notebook:** `notebooks/01_eda_and_baseline_eval.ipynb` (EDA, day vs. night analysis, and qualitative baseline inspection).
 
 ### Baseline Metrics (`YOLO11s @ 1280`)
 | Split | mAP50 | mAP50-95 | Recall (`face`) | Recall (`license_plate`) | Privacy Coverage (`>=0.5`) |
