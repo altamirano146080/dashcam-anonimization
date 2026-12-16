@@ -60,14 +60,23 @@ def _evaluate_privacy_coverage(
             gt_plate.append(compute_anonymization_coverage(g_cls[1], p_plate))
 
     avg = lambda xs: sum(xs) / len(xs) if xs else 1.0
+    cov_all, cov_face, cov_plate = avg(gt_all), avg(gt_face), avg(gt_plate)
     print(
-        f"  Privacy Coverage (>=0.5): all={avg(gt_all):.4f} | "
-        f"face={avg(gt_face):.4f} | license_plate={avg(gt_plate):.4f}"
+        f"  Privacy Coverage (>=0.5): all={cov_all:.4f} | "
+        f"face={cov_face:.4f} | license_plate={cov_plate:.4f}"
     )
+    return cov_all, cov_face, cov_plate
 
 
 def evaluate(
-    weights: str, data_yaml: str, split: str = "test", imgsz: int = 1280, conf: float = 0.25
+    weights: str,
+    data_yaml: str,
+    split: str = "test",
+    imgsz: int = 1280,
+    conf: float = 0.25,
+    wandb_project: str | None = None,
+    wandb_entity: str | None = None,
+    wandb_name: str | None = None,
 ) -> None:
     """Run Ultralytics validation and privacy coverage on a specified split."""
     model = YOLO(weights)
@@ -101,7 +110,27 @@ def evaluate(
             Path(tmp_path).unlink(missing_ok=True)
 
     print(f"[{split}] mAP50={metrics.box.map50:.4f} mAP50-95={metrics.box.map:.4f}")
-    _evaluate_privacy_coverage(model, images_dir, labels_dir, imgsz=imgsz, conf=conf)
+    cov_all, cov_face, cov_plate = _evaluate_privacy_coverage(model, images_dir, labels_dir, imgsz=imgsz, conf=conf)
+
+    if wandb_project:
+        import wandb
+
+        run = wandb.init(
+            entity=wandb_entity,
+            project=wandb_project,
+            name=wandb_name or f"eval_{split}_conf{conf}",
+            id=wandb_name,
+            resume="allow" if wandb_name else None,
+            config={"weights": weights, "split": split, "imgsz": imgsz, "conf": conf},
+        )
+        run.log({
+            f"{split}/mAP50": float(metrics.box.map50),
+            f"{split}/mAP50-95": float(metrics.box.map),
+            f"{split}/privacy_cov_all": cov_all,
+            f"{split}/privacy_cov_face": cov_face,
+            f"{split}/privacy_cov_plate": cov_plate,
+        })
+        run.finish()
 
 
 if __name__ == "__main__":
@@ -111,5 +140,17 @@ if __name__ == "__main__":
     parser.add_argument("--split", default="test")
     parser.add_argument("--imgsz", type=int, default=1280)
     parser.add_argument("--conf", type=float, default=0.25)
+    parser.add_argument("--wandb-project", default=None)
+    parser.add_argument("--wandb-entity", default=None)
+    parser.add_argument("--wandb-name", default=None)
     args = parser.parse_args()
-    evaluate(args.weights, args.data_yaml, args.split, args.imgsz, args.conf)
+    evaluate(
+        args.weights,
+        args.data_yaml,
+        args.split,
+        args.imgsz,
+        args.conf,
+        wandb_project=args.wandb_project,
+        wandb_entity=args.wandb_entity,
+        wandb_name=args.wandb_name,
+    )

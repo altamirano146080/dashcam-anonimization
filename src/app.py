@@ -55,7 +55,7 @@ with gr.Blocks(title="Dashcam & Urban Anonymization") as demo:
                 label="Persona a NO censurar (opcional)",
             )
             with gr.Row():
-                conf_in = gr.Slider(0.1, 0.9, value=0.25, step=0.05, label="Confianza")
+                conf_in = gr.Slider(0.1, 0.9, value=0.1, step=0.01, label="Confianza")
                 imgsz_in = gr.Dropdown(choices=[640, 960, 1280], value=1280, label="Resolución (imgsz)")
             run_btn = gr.Button("Anonimizar vídeo", variant="primary")
 

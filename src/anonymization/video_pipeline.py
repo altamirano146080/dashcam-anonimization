@@ -39,10 +39,14 @@ def process_video(
     input_video: str,
     output_video: str,
     method: str = "gaussian",
-    conf: float = 0.25,
+    conf: float = 0.10,
     imgsz: int = 1280,
     whitelist_image: Optional[str] = None,
     debug_output_video: Optional[str] = None,
+    tracker: Optional[str] = "botsort.yaml",
+    wandb_project: Optional[str] = None,
+    wandb_entity: Optional[str] = None,
+    wandb_name: Optional[str] = None,
 ) -> str:
     """Process a video stream frame-by-frame and report latency and FPS."""
     model = YOLO(weights)
@@ -74,10 +78,14 @@ def process_video(
         if not ret:
             break
         t0 = time.perf_counter()
-        results = model.predict(frame, conf=conf, imgsz=imgsz, verbose=False)
+        use_tracker = bool(tracker and tracker.lower() != "none")
+        if use_tracker:
+            results = model.track(frame, conf=conf, imgsz=imgsz, persist=True, tracker=tracker, verbose=False)
+        else:
+            results = model.predict(frame, conf=conf, imgsz=imgsz, verbose=False)
         boxes = []
         debug_frame = frame.copy() if debug_writer is not None else None
-        for b in results[0].boxes:
+        for b in (results[0].boxes or []):
             x1, y1, x2, y2 = map(int, b.xyxy[0].tolist())
             cls_id = int(b.cls[0].item())
             score = float(b.conf[0].item())
@@ -111,8 +119,36 @@ def process_video(
 
     if frame_times:
         avg_ms = (sum(frame_times) / len(frame_times)) * 1000.0
-        stats = f"Processed {len(frame_times)} frames | {avg_ms:.2f} ms/frame | {1000.0 / avg_ms:.1f} FPS"
+        fps = 1000.0 / avg_ms
+        stats = f"Processed {len(frame_times)} frames | {avg_ms:.2f} ms/frame | {fps:.1f} FPS"
         print(stats)
+        if wandb_project:
+            import wandb
+
+            run = wandb.init(
+                entity=wandb_entity,
+                project=wandb_project,
+                name=wandb_name or f"video_{Path(input_video).stem}_conf{conf}",
+                id=wandb_name,
+                resume="allow" if wandb_name else None,
+                config={
+                    "weights": weights,
+                    "input_video": input_video,
+                    "method": method,
+                    "conf": conf,
+                    "imgsz": imgsz,
+                    "tracker": tracker,
+                },
+            )
+            payload = {
+                "video/avg_ms_per_frame": avg_ms,
+                "video/fps": fps,
+                "video/anonymized": wandb.Video(output_video, format="mp4"),
+            }
+            if debug_output_video and Path(debug_output_video).exists():
+                payload["video/debug_boxes"] = wandb.Video(debug_output_video, format="mp4")
+            run.log(payload)
+            run.finish()
         return stats
     return "No frames processed."
 
@@ -123,9 +159,17 @@ if __name__ == "__main__":
     parser.add_argument("--input", required=True)
     parser.add_argument("--output", required=True)
     parser.add_argument("--method", default="gaussian")
-    parser.add_argument("--conf", type=float, default=0.25)
+    parser.add_argument("--conf", type=float, default=0.15)
     parser.add_argument("--imgsz", type=int, default=1280)
     parser.add_argument("--debug-output", default=None)
+    parser.add_argument(
+        "--tracker",
+        default="botsort.yaml",
+        help="Ultralytics tracker config (e.g. botsort.yaml, bytetrack.yaml, or 'none').",
+    )
+    parser.add_argument("--wandb-project", default=None)
+    parser.add_argument("--wandb-entity", default=None)
+    parser.add_argument("--wandb-name", default=None)
     args = parser.parse_args()
     process_video(
         args.weights,
@@ -135,5 +179,9 @@ if __name__ == "__main__":
         args.conf,
         args.imgsz,
         debug_output_video=args.debug_output,
+        tracker=args.tracker,
+        wandb_project=args.wandb_project,
+        wandb_entity=args.wandb_entity,
+        wandb_name=args.wandb_name,
     )
 
